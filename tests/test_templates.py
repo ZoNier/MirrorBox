@@ -36,8 +36,8 @@ class TemplateTests(unittest.TestCase):
     def test_navigation_links_and_parent(self):
         _, ctx = self.render(Listing("a/b", [Entry("c", True, 0, 1.0)]), prefix="/files")
         self.assertEqual(ctx["root_href"], "/files/")
-        self.assertEqual(parse_qs(urlsplit(ctx["parent_href"]).query)["path"], ["a"])
-        self.assertEqual(parse_qs(urlsplit(ctx["entries"][0]["href"]).query)["path"], ["a/b/c"])
+        self.assertEqual(ctx["parent_href"], "/files/a/")
+        self.assertEqual(ctx["entries"][0]["href"], "/files/a/b/c/")
         _, root_ctx = self.render(Listing("", []))
         self.assertIsNone(root_ctx["parent_href"])
         _, top = self.render(Listing("a", []))
