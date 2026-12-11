@@ -120,6 +120,8 @@ deploy_files() {
   install -m 0550 "$SRC_DIR/update.sh" "$INSTALL_DIR/update.sh"
   install -m 0550 "$SRC_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
   install -m 0644 "$SRC_DIR/scripts/mirrorbox.service" "$INSTALL_DIR/scripts/mirrorbox.service"
+  # Remove only known obsolete deployment artifacts from earlier releases.
+  rm -f "$INSTALL_DIR/install.sh" "$INSTALL_DIR/README.md" "$INSTALL_DIR/settings.example.json"
   # Ensure an existing root-owned /opt tree is traversable by the service user
   # before checking/rebuilding its virtualenv.
   chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR"
