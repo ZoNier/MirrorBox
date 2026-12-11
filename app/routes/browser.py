@@ -111,18 +111,19 @@ def build_router() -> APIRouter:
         return JSONResponse({"status": "ok", "version": __version__}, headers={"Cache-Control": "no-store"})
 
     @router.api_route("/{file_path:path}", methods=["GET", "HEAD"])
-    def direct_file(request: Request, file_path: str):
+    def direct_file(request: Request, file_path: str, sort: str = "name", order: str = "asc"):
         # Direct filesystem URL: /file.txt or /folder/file.txt.
-        # Directories keep the existing browser navigation behaviour.
+        # Directories render the listing at their clean path, retaining sort state.
         resolved = request.app.state.fs.resolve(file_path)
         if stat.S_ISDIR(resolved.st.st_mode):
             state = request.app.state
-            listing = state.fs.list_dir(file_path)
+            sort, order = normalize_sort(sort, order)
+            listing = state.fs.list_dir(file_path, sort, order)
             context = build_index_context(
                 prefix=state.settings.app.url_prefix,
                 listing=listing,
-                sort="name",
-                order="asc",
+                sort=sort,
+                order=order,
                 theme=state.settings.ui.default_theme,
                 default_language=state.settings.ui.default_language,
             )
