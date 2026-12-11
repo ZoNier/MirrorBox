@@ -56,7 +56,10 @@ def build_index_context(
 
     def nav_href(target: str) -> str:
         extra = {"sort": sort, "order": order} if (sort, order) != ("name", "asc") else {}
-        return make_url(prefix, "/", path=target, **extra)
+        route = "/" + quote(target, safe="/") if target else "/"
+        if target:
+            route = route.rstrip("/") + "/"
+        return make_url(prefix, route, **extra)
 
     crumbs, acc = [], ""
     for part in [p for p in rel.split("/") if p]:
