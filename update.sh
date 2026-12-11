@@ -184,8 +184,19 @@ for f in requirements.txt settings.example.json VERSION README.md install.sh upd
 done
 chmod 0755 "$INSTALL_DIR"/install.sh "$INSTALL_DIR"/update.sh "$INSTALL_DIR"/uninstall.sh 2>/dev/null || true
 install -m 0644 "$NEW_SRC/scripts/mirrorbox.service" "$INSTALL_DIR/scripts/mirrorbox.service"
-chown -R root:root "$INSTALL_DIR/app" "$INSTALL_DIR/scripts"
-chmod -R go-w "$INSTALL_DIR/app" "$INSTALL_DIR/scripts"
+chown -R "$APP_NAME:$APP_NAME" "$INSTALL_DIR"
+find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
+find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+find "$INSTALL_DIR/app" -type d -exec chmod 0550 {} +
+find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
+find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
+find "$INSTALL_DIR/scripts" -type f -exec chmod 0440 {} +
+find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
+PYTHON_BIN="$(readlink -f "$INSTALL_DIR/venv/bin/python")"
+case "$PYTHON_BIN" in
+  "$INSTALL_DIR"/venv/*) [ -x "$PYTHON_BIN" ] || chmod 0550 "$PYTHON_BIN" ;;
+  *) [ -x "$PYTHON_BIN" ] || die "Системний Python недоступний для виконання: $PYTHON_BIN" ;;
+esac
 
 # --- 5. Залежності, unit, перезапуск ---------------------------------------
 info "Оновлення залежностей"
