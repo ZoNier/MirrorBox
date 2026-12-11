@@ -92,8 +92,11 @@ chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR"
 find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
 find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
 find "$INSTALL_DIR/venv" -type f -perm /111 -exec chmod 0550 {} +
+# Ensure the venv entrypoint and its resolved interpreter remain executable.
+PYTHON_BIN="$(readlink -f "$INSTALL_DIR/venv/bin/python")"
+[ -x "$PYTHON_BIN" ] || chmod 0550 "$PYTHON_BIN"
 chmod 0550 "$INSTALL_DIR/update.sh" "$INSTALL_DIR/uninstall.sh"
-chmod 0550 "$INSTALL_DIR/venv/bin/"*
+[ -x "$INSTALL_DIR/venv/bin/python" ] || die "venv interpreter is not executable after permission setup"
 install -m 0644 "$INSTALL_DIR/scripts/mirrorbox.service" "$UNIT_FILE"
 systemctl daemon-reload
 systemctl enable mirrorbox >/dev/null
