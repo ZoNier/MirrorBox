@@ -109,13 +109,32 @@ deploy_files() {
   mv "$INSTALL_DIR/app.new" "$INSTALL_DIR/app"
   rm -rf "$INSTALL_DIR/app.old"
   mkdir -p "$INSTALL_DIR/scripts"
-  for f in requirements.txt settings.example.json VERSION README.md install.sh update.sh uninstall.sh; do
+  # Only runtime files belong in /opt/mirrorbox. Installer, README and example
+  # configuration remain in the source repository, not in the deployed runtime.
+  for f in requirements.txt VERSION; do
     [ -f "$SRC_DIR/$f" ] && install -m 0644 "$SRC_DIR/$f" "$INSTALL_DIR/$f"
   done
-  chmod 0755 "$INSTALL_DIR"/install.sh "$INSTALL_DIR"/update.sh "$INSTALL_DIR"/uninstall.sh 2>/dev/null || true
   install -m 0644 "$SRC_DIR/scripts/mirrorbox.service" "$INSTALL_DIR/scripts/mirrorbox.service"
-  chown -R root:root "$INSTALL_DIR"
-  chmod -R go-w "$INSTALL_DIR"
+  chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR"
+  find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
+  find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+  # Keep the runtime updater and remover executable.
+  [ ! -f "$INSTALL_DIR/update.sh" ] || chmod 0750 "$INSTALL_DIR/update.sh"
+  [ ! -f "$INSTALL_DIR/uninstall.sh" ] || chmod 0750 "$INSTALL_DIR/uninstall.sh"
+  # The application tree is read-only for the service account; ownership stays
+  # with mirrorbox so the service can read it without root privileges.
+  find "$INSTALL_DIR/app" -type d -exec chmod 0550 {} +
+  find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
+  find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
+  find "$INSTALL_DIR/scripts" -type f -exec chmod 0440 {} +
+  # The virtualenv needs its executable entrypoints.
+  find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
+  PYTHON_BIN="$(readlink -f "$INSTALL_DIR/venv/bin/python")"
+  case "$PYTHON_BIN" in
+    "$INSTALL_DIR"/venv/*) [ -x "$PYTHON_BIN" ] || chmod 0550 "$PYTHON_BIN" ;;
+    *) [ -x "$PYTHON_BIN" ] || die "Системний Python недоступний для виконання: $PYTHON_BIN" ;;
+  esac
+  [ -x "$INSTALL_DIR/venv/bin/python" ] || die "Python у virtualenv не має права виконання"
 }
 
 setup_venv() {
