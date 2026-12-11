@@ -89,11 +89,14 @@ locate_source() {
 
 # --- Користувач -------------------------------------------------------------
 create_user() {
+  if ! getent group "$SERVICE_USER" >/dev/null 2>&1; then
+    groupadd --system "$SERVICE_USER"
+  fi
   if id -u "$SERVICE_USER" >/dev/null 2>&1; then
     info "Користувач $SERVICE_USER вже існує"
   else
     info "Створення системного користувача $SERVICE_USER"
-    useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$SERVICE_USER"
+    useradd --system --gid "$SERVICE_USER" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$SERVICE_USER"
   fi
 }
 
@@ -137,8 +140,14 @@ set_runtime_permissions() {
 
 setup_venv() {
   info "Налаштування virtualenv і Python-залежностей"
-  if [ ! -x "$INSTALL_DIR/venv/bin/python" ]; then
-    python3 -m venv "$INSTALL_DIR/venv"
+  # Repair a previously damaged or root-only interpreter by rebuilding the
+  # virtualenv with copied executables. This avoids chmod on system Python.
+  if [ -x "$INSTALL_DIR/venv/bin/python" ] &&
+     runuser -u "$SERVICE_USER" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1; then
+    info "Використовуємо наявний virtualenv"
+  else
+    [ ! -e "$INSTALL_DIR/venv" ] || rm -rf -- "$INSTALL_DIR/venv"
+    python3 -m venv --copies "$INSTALL_DIR/venv"
   fi
   "$INSTALL_DIR/venv/bin/python" -m pip install --quiet --upgrade pip
   "$INSTALL_DIR/venv/bin/python" -m pip install --quiet --no-cache-dir -r "$INSTALL_DIR/requirements.txt"
