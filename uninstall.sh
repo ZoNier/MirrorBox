@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # MirrorBox — безпечне видалення.
-# Використання:  sudo bash uninstall.sh [--yes] [--purge-config] [--remove-user]
+# Використання:  sudo bash uninstall.sh [--yes]
 #   --yes           не питати підтвердження (для автоматизації)
-#   --purge-config  видалити також /etc/mirrorbox і резервні копії оновлень
-#   --remove-user   видалити системного користувача mirrorbox
+# Видаляє програму, конфігурацію, резервні копії та системний акаунт.
+# Кореневий каталог з користувацькими файлами ніколи не видаляється.
 # Кореневий каталог з файлами (за замовчуванням /mnt/mirrorbox) НІКОЛИ не видаляється.
 set -Eeuo pipefail
 
@@ -28,9 +28,12 @@ die()  { echo "ПОМИЛКА: $*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "потрібні права root. Запустіть: sudo bash uninstall.sh"
 
 # Захист від небезпечних шляхів, якщо змінні середовища задані неправильно
-for p in "$INSTALL_DIR" "$CONFIG_DIR"; do
-  case "$p" in ""|"/"|"/etc"|"/opt"|"/usr"|"/var"|"/home"|"/mnt"|"/root") die "небезпечний шлях для видалення: '$p'" ;; esac
+for p in "$INSTALL_DIR" "$CONFIG_DIR" "$BACKUP_ROOT"; do
+  case "$p" in ""|"/"|"/etc"|"/opt"|"/usr"|"/var"|"/home"|"/mnt"|"/root"|"/var/backups"|"/etc/systemd"|"/etc/systemd/system")
+    die "небезпечний шлях для видалення: '$p'" ;;
+  esac
 done
+case "$UNIT_FILE" in /etc/systemd/system/*.service) ;; *) die "unit має бути окремим .service-файлом у /etc/systemd/system" ;; esac
 
 root_dir="/mnt/mirrorbox"
 if [ -f "$CONFIG_DIR/settings.json" ]; then
@@ -90,8 +93,16 @@ if id -u "$SERVICE_USER" >/dev/null 2>&1; then
   userdel "$SERVICE_USER" 2>/dev/null || die "не вдалося видалити користувача $SERVICE_USER"
 fi
 if getent group "$SERVICE_USER" >/dev/null 2>&1; then
-  info "Видалення системної групи $SERVICE_USER"
-  groupdel "$SERVICE_USER" 2>/dev/null || die "не вдалося видалити групу $SERVICE_USER"
+  group_entry="$(getent group "$SERVICE_USER")"
+  group_gid="$(printf '%s' "$group_entry" | cut -d: -f3)"
+  group_members="$(printf '%s' "$group_entry" | cut -d: -f4)"
+  other_primary_users="$(awk -F: -v gid="$group_gid" -v user="$SERVICE_USER" '$4==gid && $1!=user {print $1}' /etc/passwd)"
+  if [ -z "$group_members" ] && [ -z "$other_primary_users" ]; then
+    info "Видалення системної групи $SERVICE_USER"
+    groupdel "$SERVICE_USER" 2>/dev/null || warn "не вдалося видалити групу $SERVICE_USER"
+  else
+    warn "Групу $SERVICE_USER залишено: вона має інших учасників/власників"
+  fi
 fi
 
 info "MirrorBox видалено. Ваші дані в $root_dir не зачеплено."
