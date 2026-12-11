@@ -106,6 +106,14 @@ def build_router() -> APIRouter:
         # Backward compatibility for existing links.
         return stream_file(request, path)
 
+    @router.get("/robots.txt", include_in_schema=False)
+    def robots_txt():
+        return Response(
+            "User-agent: *\\nDisallow: /\\n",
+            media_type="text/plain",
+            headers={"Cache-Control": "no-cache"},
+        )
+
     @router.get("/healthz")
     def healthz():
         return JSONResponse({"status": "ok", "version": __version__}, headers={"Cache-Control": "no-store"})
