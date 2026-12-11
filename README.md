@@ -254,4 +254,4 @@ CI перевіряє Bash syntax, Python compilation і unittest suite. Для 
 
 ## Ліцензія
 
-На розсуд власника репозиторію.
+MirrorBox розповсюджується за ліцензією [MIT](LICENSE).
