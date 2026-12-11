@@ -41,7 +41,12 @@
     </thead>
     <tbody>
       {% if parent_href %}
-      <tr class="up"><td colspan="4"><a class="dir" href="{{ parent_href }}">..<span class="hint" data-i18n="nav.up">Up</span></a></td></tr>
+      <tr class="up">
+        <td class="col-name"><a class="dir" href="{{ parent_href }}">..<span class="hint" data-i18n="nav.up">Up</span></a></td>
+        <td class="col-type"></td>
+        <td class="col-size"></td>
+        <td class="col-date"></td>
+      </tr>
       {% endif %}
       {% for e in entries %}
       <tr>
