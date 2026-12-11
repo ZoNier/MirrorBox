@@ -177,13 +177,20 @@ mv "$INSTALL_DIR/app.new" "$INSTALL_DIR/app"
 rm -rf "$INSTALL_DIR/app.old"
 
 mkdir -p "$INSTALL_DIR/scripts"
-for f in requirements.txt settings.example.json VERSION README.md install.sh update.sh uninstall.sh; do
-  [ -f "$NEW_SRC/$f" ] || continue
-  # update.sh може виконуватися з цього ж файлу — замінюємо атомарно (новий inode)
-  install -m 0644 "$NEW_SRC/$f" "$INSTALL_DIR/$f.tmp" && mv -f "$INSTALL_DIR/$f.tmp" "$INSTALL_DIR/$f"
+for f in requirements.txt VERSION; do
+  [ -f "$NEW_SRC/$f" ] || die "у новій версії відсутній runtime-файл $f"
+  install -m 0640 "$NEW_SRC/$f" "$INSTALL_DIR/$f.tmp"
+  mv -f "$INSTALL_DIR/$f.tmp" "$INSTALL_DIR/$f"
 done
-chmod 0755 "$INSTALL_DIR"/install.sh "$INSTALL_DIR"/update.sh "$INSTALL_DIR"/uninstall.sh 2>/dev/null || true
+# Atomically replace the updater currently running; don't deploy installer/docs.
+for f in update.sh uninstall.sh; do
+  [ -f "$NEW_SRC/$f" ] || die "у новій версії відсутній $f"
+  install -m 0550 "$NEW_SRC/$f" "$INSTALL_DIR/$f.tmp"
+  mv -f "$INSTALL_DIR/$f.tmp" "$INSTALL_DIR/$f"
+done
 install -m 0644 "$NEW_SRC/scripts/mirrorbox.service" "$INSTALL_DIR/scripts/mirrorbox.service"
+# Remove known legacy artifacts from previous installer layouts only.
+rm -f "$INSTALL_DIR/install.sh" "$INSTALL_DIR/README.md" "$INSTALL_DIR/settings.example.json"
 chown -R "$APP_NAME:$APP_NAME" "$INSTALL_DIR"
 find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
 find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
@@ -192,15 +199,25 @@ find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
 find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
 find "$INSTALL_DIR/scripts" -type f -exec chmod 0440 {} +
 find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
-PYTHON_BIN="$(readlink -f "$INSTALL_DIR/venv/bin/python")"
-case "$PYTHON_BIN" in
-  "$INSTALL_DIR"/venv/*) [ -x "$PYTHON_BIN" ] || chmod 0550 "$PYTHON_BIN" ;;
-  *) [ -x "$PYTHON_BIN" ] || die "Системний Python недоступний для виконання: $PYTHON_BIN" ;;
-esac
+chmod 0550 "$INSTALL_DIR/update.sh" "$INSTALL_DIR/uninstall.sh"
+[ -x "$INSTALL_DIR/venv/bin/python" ] || die "Python у virtualenv не має права виконання"
 
 # --- 5. Залежності, unit, перезапуск ---------------------------------------
 info "Оновлення залежностей"
 "$INSTALL_DIR/venv/bin/python" -m pip install --quiet --no-cache-dir -r "$INSTALL_DIR/requirements.txt"
+# pip may create root-owned files; restore the agreed runtime ownership and modes.
+chown -R "$APP_NAME:$APP_NAME" "$INSTALL_DIR"
+find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
+find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+find "$INSTALL_DIR/app" -type d -exec chmod 0550 {} +
+find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
+find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
+find "$INSTALL_DIR/scripts" -type f -exec chmod 0440 {} +
+find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
+chmod 0550 "$INSTALL_DIR/update.sh" "$INSTALL_DIR/uninstall.sh"
+chown "$APP_NAME:$APP_NAME" "$CONFIG_DIR" "$CONFIG_FILE" 2>/dev/null || true
+chmod 0750 "$CONFIG_DIR" 2>/dev/null || true
+chmod 0640 "$CONFIG_FILE" 2>/dev/null || true
 
 info "Оновлення systemd unit"
 install -m 0644 "$INSTALL_DIR/scripts/mirrorbox.service" "$UNIT_FILE"
