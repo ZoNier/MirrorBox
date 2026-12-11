@@ -39,6 +39,10 @@ die()  { echo "${c_red}ПОМИЛКА:${c_off} $*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "потрібні права root. Запустіть: sudo bash update.sh"
 [ -f "$INSTALL_DIR/app/run.py" ] || die "MirrorBox не встановлено в $INSTALL_DIR. Спочатку запустіть install.sh"
 [ -x "$INSTALL_DIR/venv/bin/python" ] || die "відсутній virtualenv $INSTALL_DIR/venv"
+[ "$INSTALL_DIR" = "/opt/mirrorbox" ] || die "Unsupported INSTALL_DIR; expected /opt/mirrorbox"
+[ "$CONFIG_DIR" = "/etc/mirrorbox" ] || die "Unsupported CONFIG_DIR; expected /etc/mirrorbox"
+[ "$UNIT_FILE" = "/etc/systemd/system/mirrorbox.service" ] || die "Unsupported UNIT_FILE; expected /etc/systemd/system/mirrorbox.service"
+[ "$BACKUP_ROOT" = "/var/backups/mirrorbox" ] || die "Unsupported BACKUP_ROOT; expected /var/backups/mirrorbox"
 
 # Захист від паралельних оновлень
 exec 9>"$LOCK_FILE"
