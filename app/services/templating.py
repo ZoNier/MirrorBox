@@ -90,10 +90,13 @@ def build_index_context(
         )
 
     sort_links = {}
+    sort_route = "/" + quote(rel, safe="/") if rel else "/"
+    if rel:
+        sort_route = sort_route.rstrip("/") + "/"
     for column in SORT_FIELDS:
         next_order = "desc" if (sort == column and order == "asc") else "asc"
         sort_links[column] = {
-            "href": make_url(prefix, "/", path=rel, sort=column, order=next_order),
+            "href": make_url(prefix, sort_route, sort=column, order=next_order),
             "state": ("asc" if order == "asc" else "desc") if sort == column else "",
         }
 
