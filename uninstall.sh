@@ -39,6 +39,13 @@ case "$UNIT_FILE" in
 esac
 case "$UNIT_FILE" in *"/../"*|*/..|*"/./"*|*/.) die "небезпечний шлях unit: '$UNIT_FILE'" ;; esac
 
+# Validate the account before any destructive operation.
+if id -u "$SERVICE_USER" >/dev/null 2>&1; then
+  service_uid="$(id -u "$SERVICE_USER")"
+  [ "$service_uid" -gt 0 ] && [ "$service_uid" -lt 1000 ] \
+    || die "$SERVICE_USER не схожий на системного користувача; відмовляюся видаляти його або продовжувати очищення"
+fi
+
 root_dir="/mnt/mirrorbox"
 if [ -f "$CONFIG_DIR/settings.json" ]; then
   root_dir="$(python3 - "$CONFIG_DIR/settings.json" <<'PY' 2>/dev/null || echo /mnt/mirrorbox
@@ -90,9 +97,6 @@ rm -f /run/mirrorbox* /var/cache/mirrorbox
 rm -rf /var/cache/mirrorbox
 
 if id -u "$SERVICE_USER" >/dev/null 2>&1; then
-  if [ "$(id -u "$SERVICE_USER")" -ge 1000 ] || [ "$(id -u "$SERVICE_USER")" -eq 0 ]; then
-    die "$SERVICE_USER не схожий на системного користувача; відмовляюся видаляти обліковий запис"
-  fi
   info "Видалення системного користувача $SERVICE_USER"
   userdel "$SERVICE_USER" 2>/dev/null || die "не вдалося видалити користувача $SERVICE_USER"
 fi
