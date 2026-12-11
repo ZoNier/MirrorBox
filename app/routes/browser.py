@@ -109,7 +109,7 @@ def build_router() -> APIRouter:
     @router.get("/robots.txt", include_in_schema=False)
     def robots_txt():
         return Response(
-            "User-agent: *\\nDisallow: /\\n",
+            "User-agent: *\nDisallow: /\n",
             media_type="text/plain",
             headers={"Cache-Control": "no-cache"},
         )
