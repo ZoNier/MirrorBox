@@ -91,10 +91,18 @@ next_step "Set permissions and configure systemd"
 chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR"
 find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
 find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
-find "$INSTALL_DIR/venv" -type f -perm /111 -exec chmod 0550 {} +
-# Ensure the venv entrypoint and its resolved interpreter remain executable.
+# Restore executable permissions only for regular files inside venv/bin.
+# Never chmod through symlinks: they may resolve to system Python binaries.
+find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
 PYTHON_BIN="$(readlink -f "$INSTALL_DIR/venv/bin/python")"
-[ -x "$PYTHON_BIN" ] || chmod 0550 "$PYTHON_BIN"
+case "$PYTHON_BIN" in
+  "$INSTALL_DIR"/venv/*)
+    [ -x "$PYTHON_BIN" ] || chmod 0550 "$PYTHON_BIN"
+    ;;
+  *)
+    [ -x "$PYTHON_BIN" ] || die "External Python interpreter is not executable: $PYTHON_BIN. Repair its system package permissions first."
+    ;;
+esac
 chmod 0550 "$INSTALL_DIR/update.sh" "$INSTALL_DIR/uninstall.sh"
 [ -x "$INSTALL_DIR/venv/bin/python" ] || die "venv interpreter is not executable after permission setup"
 install -m 0644 "$INSTALL_DIR/scripts/mirrorbox.service" "$UNIT_FILE"
