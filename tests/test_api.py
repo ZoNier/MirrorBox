@@ -134,6 +134,22 @@ class ApiTests(unittest.TestCase):
                     self.assertEqual(getattr(self.client, method)(url).status_code, 405)
         self.assertTrue((self.root / "hello.txt").exists())
 
+    # --- чисті URL у стилі звичайного файлового сервера
+    def test_direct_file_urls_root_and_nested(self):
+        root_file = self.client.get("/hello.txt")
+        self.assertEqual(root_file.status_code, 200)
+        self.assertEqual(root_file.content, bytes(range(256)) * 4)
+        self.assertTrue(root_file.headers["content-disposition"].startswith("attachment;"))
+
+        nested = self.client.get("/Папка з пробілом/файл №1.txt")
+        self.assertEqual((nested.status_code, nested.content), (200, b"unicode ok"))
+
+    def test_direct_directory_url_lists_contents(self):
+        response = self.client.get("/Папка з пробілом/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("файл №1.txt", response.text)
+        self.assertIn("%D0%9F%D0%B0%D0%BF%D0%BA%D0%B0", response.text)
+
     # --- завантаження
     def test_download_full(self):
         r = self.client.get("/download", params={"path": "hello.txt"})
