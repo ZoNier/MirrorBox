@@ -60,7 +60,7 @@ sudo bash install.sh
 
 За замовчуванням служба слухає `http://127.0.0.1:8765/`, дані беруться з `/mnt/mirrorbox`.
 
-Змінні середовища інсталятора: `MIRRORBOX_FORCE=1` (дозволити непідтримувану ОС), `MIRRORBOX_REPO`, `MIRRORBOX_REF`.
+Змінні середовища інсталятора: `MIRRORBOX_FORCE=1` (дозволити непідтримувану ОС), `MIRRORBOX_REPO`, `MIRRORBOX_REF`. Шляхи інсталяції, конфігурації, unit і backup фіксовані; небезпечні override відхиляються.
 
 ## Оновлення
 
@@ -76,9 +76,7 @@ sudo bash /opt/mirrorbox/update.sh --local DIR  # взяти код з лока�
 ## Видалення
 
 ```bash
-sudo bash /opt/mirrorbox/uninstall.sh                  # зберігає конфігурацію
-sudo bash /opt/mirrorbox/uninstall.sh --purge-config   # + видаляє /etc/mirrorbox і резервні копії
-sudo bash /opt/mirrorbox/uninstall.sh --remove-user    # + видаляє користувача mirrorbox
+sudo bash /opt/mirrorbox/uninstall.sh                  # повне видалення ПЗ, конфігурації, backup і акаунта
 ```
 
 Деінсталятор видаляє службу/unit, `/opt/mirrorbox`, `/etc/mirrorbox`, резервні копії, app-specific логи/стан/кеш і системного користувача та його групу. Каталог даних (`filesystem.root_directory`, за замовчуванням `/mnt/mirrorbox`) **ніколи не видаляється**. Записи journald не можна вибірково прибрати без очищення глобального журналу; вони підпорядковуються системній політиці retention.
