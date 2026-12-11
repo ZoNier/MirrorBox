@@ -37,7 +37,7 @@ die()  { echo "${c_red}ПОМИЛКА:${c_off} $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "потрібні права root. Запустіть: sudo bash update.sh"
 [ -f "$INSTALL_DIR/app/run.py" ] || die "MirrorBox не встановлено в $INSTALL_DIR. Спочатку запустіть install.sh"
-[ -x "$INSTALL_DIR/venv/bin/python" ] || die "відсутній virtualenv $INSTALL_DIR/venv"
+[ -e "$INSTALL_DIR/venv/bin/python" ] || die "відсутній virtualenv $INSTALL_DIR/venv"
 
 # Захист від паралельних оновлень
 exec 9>"$LOCK_FILE"
@@ -154,6 +154,23 @@ fi
 if [ "$CURRENT_VERSION" = "$NEW_VERSION" ] && [ "$FORCE" -ne 1 ]; then
   info "Вже встановлена остання версія. Для примусового оновлення: --force"
   exit 0
+fi
+
+# If a previous install damaged execute bits or used an inaccessible system
+# interpreter symlink, rebuild only the virtualenv with local copied binaries.
+if ! runuser -u "$APP_NAME" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1; then
+  warn "Python virtualenv недоступний користувачу $APP_NAME; відновлюю venv"
+  chown -R "$APP_NAME:$APP_NAME" "$INSTALL_DIR"
+  find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
+  rm -rf -- "$INSTALL_DIR/venv"
+  python3 -m venv --copies "$INSTALL_DIR/venv"
+  "$INSTALL_DIR/venv/bin/python" -m pip install --quiet --no-cache-dir -r "$INSTALL_DIR/requirements.txt"
+  chown -R "$APP_NAME:$APP_NAME" "$INSTALL_DIR"
+  find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
+  find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+  find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
+  runuser -u "$APP_NAME" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1 \
+    || die "не вдалося відновити virtualenv для $APP_NAME"
 fi
 
 # --- 3. Резервна копія -----------------------------------------------------
