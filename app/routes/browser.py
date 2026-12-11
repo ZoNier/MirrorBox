@@ -106,6 +106,10 @@ def build_router() -> APIRouter:
         # Backward compatibility for existing links.
         return stream_file(request, path)
 
+    @router.get("/healthz")
+    def healthz():
+        return JSONResponse({"status": "ok", "version": __version__}, headers={"Cache-Control": "no-store"})
+
     @router.api_route("/{file_path:path}", methods=["GET", "HEAD"])
     def direct_file(request: Request, file_path: str):
         # Direct filesystem URL: /file.txt or /folder/file.txt.
@@ -125,9 +129,5 @@ def build_router() -> APIRouter:
             html = state.templates.get_template("index.html").render(**context)
             return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
         return stream_file(request, file_path)
-
-    @router.get("/healthz")
-    def healthz():
-        return JSONResponse({"status": "ok", "version": __version__}, headers={"Cache-Control": "no-store"})
 
     return router
