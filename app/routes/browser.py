@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from email.utils import formatdate
+import stat
 from urllib.parse import quote
 
 import anyio.to_thread
@@ -110,7 +111,6 @@ def build_router() -> APIRouter:
         # Direct filesystem URL: /file.txt or /folder/file.txt.
         # Directories keep the existing browser navigation behaviour.
         resolved = request.app.state.fs.resolve(file_path)
-        import stat
         if stat.S_ISDIR(resolved.st.st_mode):
             state = request.app.state
             listing = state.fs.list_dir(file_path)
