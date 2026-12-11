@@ -152,8 +152,11 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
   exit 0
 fi
 if [ "$CURRENT_VERSION" = "$NEW_VERSION" ] && [ "$FORCE" -ne 1 ]; then
-  info "Вже встановлена остання версія. Для примусового оновлення: --force"
-  exit 0
+  if runuser -u "$APP_NAME" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1; then
+    info "Вже встановлена остання версія."
+    exit 0
+  fi
+  warn "Версія актуальна, але virtualenv недоступний сервісному користувачу; запускаю ремонт."
 fi
 
 # If a previous install damaged execute bits or used an inaccessible system
