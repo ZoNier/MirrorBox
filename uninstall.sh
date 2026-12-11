@@ -29,11 +29,15 @@ die()  { echo "ПОМИЛКА: $*" >&2; exit 1; }
 
 # Захист від небезпечних шляхів, якщо змінні середовища задані неправильно
 for p in "$INSTALL_DIR" "$CONFIG_DIR" "$BACKUP_ROOT"; do
-  case "$p" in ""|"/"|"/etc"|"/opt"|"/usr"|"/var"|"/home"|"/mnt"|"/root"|"/var/backups"|"/etc/systemd"|"/etc/systemd/system")
+  case "$p" in ""|"/"|"/etc"|"/opt"|"/usr"|"/var"|"/home"|"/mnt"|"/root"|"/var/backups"|"/etc/systemd"|"/etc/systemd/system"|*"/../"*|*/..|*"/./"*|*/.)
     die "небезпечний шлях для видалення: '$p'" ;;
   esac
 done
-case "$UNIT_FILE" in /etc/systemd/system/*.service) ;; *) die "unit має бути окремим .service-файлом у /etc/systemd/system" ;; esac
+case "$UNIT_FILE" in
+  /etc/systemd/system/*.service) ;;
+  *) die "unit має бути окремим .service-файлом у /etc/systemd/system" ;;
+esac
+case "$UNIT_FILE" in *"/../"*|*/..|*"/./"*|*/.) die "небезпечний шлях unit: '$UNIT_FILE'" ;; esac
 
 root_dir="/mnt/mirrorbox"
 if [ -f "$CONFIG_DIR/settings.json" ]; then
