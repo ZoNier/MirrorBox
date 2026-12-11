@@ -150,7 +150,6 @@ set_runtime_permissions() {
   runuser -u "$SERVICE_USER" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1 \
     || die "mirrorbox не може виконати Python у virtualenv (перевірка runuser завершилась помилкою)"
 }
-}
 
 setup_venv() {
   info "Налаштування virtualenv і Python-залежностей"
