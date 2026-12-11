@@ -15,6 +15,7 @@ BACKUP_ROOT="${MIRRORBOX_BACKUP_DIR:-/var/backups/mirrorbox}"
 REPO="${MIRRORBOX_REPO:-ZoNier/MirrorBox}"
 REF="${MIRRORBOX_REF:-main}"
 KEEP_BACKUPS=3
+SERVICE_USER="mirrorbox"
 LOCK_FILE="${MIRRORBOX_LOCK_FILE:-/run/mirrorbox-update.lock}"
 
 CHECK_ONLY=0; FORCE=0; LOCAL_SRC=""
@@ -177,15 +178,20 @@ mv "$INSTALL_DIR/app.new" "$INSTALL_DIR/app"
 rm -rf "$INSTALL_DIR/app.old"
 
 mkdir -p "$INSTALL_DIR/scripts"
-for f in requirements.txt settings.example.json VERSION README.md install.sh update.sh uninstall.sh; do
-  [ -f "$NEW_SRC/$f" ] || continue
-  # update.sh може виконуватися з цього ж файлу — замінюємо атомарно (новий inode)
-  install -m 0644 "$NEW_SRC/$f" "$INSTALL_DIR/$f.tmp" && mv -f "$INSTALL_DIR/$f.tmp" "$INSTALL_DIR/$f"
+for f in requirements.txt VERSION; do
+  install -m 0640 "$NEW_SRC/$f" "$INSTALL_DIR/$f.tmp"
+  mv -f "$INSTALL_DIR/$f.tmp" "$INSTALL_DIR/$f"
 done
-chmod 0755 "$INSTALL_DIR"/install.sh "$INSTALL_DIR"/update.sh "$INSTALL_DIR"/uninstall.sh 2>/dev/null || true
 install -m 0644 "$NEW_SRC/scripts/mirrorbox.service" "$INSTALL_DIR/scripts/mirrorbox.service"
-chown -R root:root "$INSTALL_DIR/app" "$INSTALL_DIR/scripts"
-chmod -R go-w "$INSTALL_DIR/app" "$INSTALL_DIR/scripts"
+install -m 0550 "$NEW_SRC/update.sh" "$INSTALL_DIR/update.sh.tmp"
+mv -f "$INSTALL_DIR/update.sh.tmp" "$INSTALL_DIR/update.sh"
+install -m 0550 "$NEW_SRC/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
+rm -f "$INSTALL_DIR/README.md" "$INSTALL_DIR/install.sh" "$INSTALL_DIR/settings.example.json"
+chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR"
+find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
+find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+find "$INSTALL_DIR/venv" -type f -perm /111 -exec chmod 0550 {} +
+chmod 0550 "$INSTALL_DIR/update.sh" "$INSTALL_DIR/uninstall.sh" "$INSTALL_DIR/venv/bin/"*
 
 # --- 5. Залежності, unit, перезапуск ---------------------------------------
 info "Оновлення залежностей"
