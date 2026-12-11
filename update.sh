@@ -175,6 +175,8 @@ if ! runuser -u "$APP_NAME" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1
   chown -R "$APP_NAME:$APP_NAME" "$INSTALL_DIR"
   find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
   find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+  find "$INSTALL_DIR/venv" -type d -exec chmod 0550 {} +
+  find "$INSTALL_DIR/venv" -type f -exec chmod 0440 {} +
   find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
   runuser -u "$APP_NAME" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1 \
     || die "не вдалося відновити virtualenv для $APP_NAME"
@@ -218,6 +220,8 @@ rm -f "$INSTALL_DIR/install.sh" "$INSTALL_DIR/README.md" "$INSTALL_DIR/settings.
 chown -R "$APP_NAME:$APP_NAME" "$INSTALL_DIR"
 find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
 find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+find "$INSTALL_DIR/venv" -type d -exec chmod 0550 {} +
+find "$INSTALL_DIR/venv" -type f -exec chmod 0440 {} +
 find "$INSTALL_DIR/app" -type d -exec chmod 0550 {} +
 find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
 find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
@@ -233,6 +237,8 @@ info "Оновлення залежностей"
 chown -R "$APP_NAME:$APP_NAME" "$INSTALL_DIR"
 find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
 find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+find "$INSTALL_DIR/venv" -type d -exec chmod 0550 {} +
+find "$INSTALL_DIR/venv" -type f -exec chmod 0440 {} +
 find "$INSTALL_DIR/app" -type d -exec chmod 0550 {} +
 find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
 find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
