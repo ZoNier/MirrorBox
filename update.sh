@@ -36,6 +36,10 @@ warn() { echo "${c_yel}!!${c_off} $*" >&2; }
 die()  { echo "${c_red}ПОМИЛКА:${c_off} $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "потрібні права root. Запустіть: sudo bash update.sh"
+[ "$INSTALL_DIR" = "/opt/mirrorbox" ] || die "підтримується лише INSTALL_DIR=/opt/mirrorbox"
+[ "$CONFIG_DIR" = "/etc/mirrorbox" ] || die "підтримується лише CONFIG_DIR=/etc/mirrorbox"
+[ "$UNIT_FILE" = "/etc/systemd/system/mirrorbox.service" ] || die "підтримується лише стандартний systemd unit"
+[ "$BACKUP_ROOT" = "/var/backups/mirrorbox" ] || die "підтримується лише BACKUP_ROOT=/var/backups/mirrorbox"
 [ -f "$INSTALL_DIR/app/run.py" ] || die "MirrorBox не встановлено в $INSTALL_DIR. Спочатку запустіть install.sh"
 [ -e "$INSTALL_DIR/venv/bin/python" ] || die "відсутній virtualenv $INSTALL_DIR/venv"
 
