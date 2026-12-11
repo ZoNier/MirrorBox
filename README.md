@@ -1,196 +1,256 @@
 # MirrorBox
 
-Легкий self-hosted **read-only** вебфайловий менеджер для Linux: дозволяє переглядати каталог сервера в браузері та завантажувати файли. Без бази даних, без FTP/SMB, без запису на диск через веб.
+Легкий self-hosted **read-only вебфайловий менеджер** для Debian/Armbian. Показує в браузері дерево вибраного каталогу сервера та віддає файли потоково. MirrorBox не змінює вміст файлової системи.
 
 ## Можливості
 
-- Перегляд каталогів, breadcrumbs, повернення до кореня одним кліком, рядок «..» для переходу вгору.
-- Назва, тип, розмір, дата зміни; сортування за назвою, розміром і датою (каталоги завжди зверху).
-- Завантаження файлів потоково (шматками по 256 KiB, без читання файлу в RAM), підтримка HTTP `Range` (докачування, перемотування медіа), `HEAD`.
-- Темна тема за замовчуванням + перемикач (зберігається в браузері), українська й англійська мови (автовизначення з мови браузера).
-- Працює без JavaScript для навігації та сортування; JS лише для теми, локалізації та локального формату дат.
-- Жодних операцій запису: немає завантаження на сервер, видалення, перейменування, створення каталогів чи зміни прав.
-
-## Архітектура
-
-```
-app/
-├── main.py            create_app(): фабрика FastAPI, middleware безпеки, static
-├── run.py             точка входу `python -m app.run` (uvicorn), код виходу 2 при помилці конфігурації
-├── config.py          JSON-конфігурація + валідація Pydantic
-├── logging_setup.py   логування в stderr → journald
-├── models/            прості dataclass-моделі (Entry, Listing, FileInfo)
-├── routes/
-│   ├── browser.py     /, /download, /healthz
-│   └── errors.py      обробники 400/403/404/405/416/500
-├── services/
-│   ├── filesystem.py  ЄДИНИЙ шар доступу до ФС + усі перевірки безпеки
-│   ├── ranges.py      розбір заголовка Range
-│   ├── filetypes.py   класифікація типів файлів
-│   ├── formatting.py  розміри та дати
-│   └── templating.py  Jinja2 + побудова URL і контексту сторінок
-├── templates/         index.html, error.html (autoescape увімкнено)
-└── static/            css, js, favicon
-scripts/mirrorbox.service   unit-файл systemd
-install.sh  update.sh  uninstall.sh
-tests/
-```
-
-Обробники маршрутів — звичайні `def`, тож FastAPI виконує їх у thread pool і файлові операції не блокують event loop. Усі шляхи від клієнта проходять через `FileSystemService`.
+- Перегляд каталогів, breadcrumbs, переходи на рівень вище та до кореня.
+- Метадані: назва, тип, розмір, дата модифікації.
+- Сортування за назвою, розміром і датою; каталоги розміщуються перед файлами.
+- **Прямі URL файлів і каталогів**: `/report.pdf`, `/docs/manual.pdf`, `/docs/`.
+- Потокова передача блоками 256 KiB, без завантаження всього файлу в RAM; підтримка HTTP Range, HEAD, докачування та перемотування сумісними клієнтами.
+- Темна/світла тема, українська/англійська мова (автовизначення за браузером або налаштування).
+- Навігація й сортування доступні без JavaScript; JS потрібен для теми, локалізації та локального форматування дат.
+- Немає веб-операцій запису: upload, delete, rename, mkdir, chmod.
 
 ## Вимоги
 
-- Debian 12/13 або Armbian, systemd, root-доступ для встановлення.
-- Python **3.11+** (Debian 12 — 3.11, Debian 13 — 3.13). На Armbian з Python 3.10 (напр., на базі Ubuntu 22.04) інсталятор зупиниться з поясненням.
-- Залежності: `fastapi`, `uvicorn`, `pydantic`, `jinja2` (`requirements.txt`). На 32-бітних ARM (armv7) для `pydantic-core` може не бути готового wheel — тоді pip збирає його з Rust (потрібні `rustc`/`cargo`, ~хвилини).
+- Debian 12/13 або Armbian із systemd.
+- Python 3.11+.
+- Root-доступ для встановлення, оновлення та видалення.
+- На деяких 32-бітних ARM для pydantic-core може знадобитися компіляція з Rust, якщо wheel недоступний.
 
 ## Встановлення
 
-З клонованого репозиторію:
-
-```bash
+~~~bash
 git clone https://github.com/ZoNier/MirrorBox.git
 cd MirrorBox
 sudo bash install.sh
-```
+~~~
 
-Або без клонування: завантажте `install.sh` і запустіть — він сам завантажить архів з GitHub (`MIRRORBOX_REF=main` за замовчуванням).
+Інсталятор можна запускати і з окремого install.sh: він сам завантажить архів репозиторію з GitHub.
 
-Інсталятор: перевіряє root та ОС, ставить `python3-venv` тощо, створює системного користувача `mirrorbox`, розгортає код у `/opt/mirrorbox`, створює virtualenv, ставить залежності, створює `/etc/mirrorbox/settings.json` (**існуючий не перезаписує**), створює root-каталог даних (якщо його немає), встановлює й запускає службу та перевіряє `/healthz`. При помилці виводить статус служби й журнал. Повторний запуск безпечний.
+Інсталятор перевіряє ОС/systemd/Python, встановлює системні пакети, створює системного користувача й групу `mirrorbox`, розгортає runtime, створює virtualenv, встановлює залежності, створює конфігурацію лише якщо її ще немає, встановлює systemd unit, запускає службу та перевіряє `/healthz`. Наявний `settings.json` не перезаписується. Повторний запуск передбачений для repair/reinstall; недоступний virtualenv відновлюється.
 
-За замовчуванням служба слухає `http://127.0.0.1:8765/`, дані беруться з `/mnt/mirrorbox`.
+### Runtime layout
 
-Змінні середовища інсталятора: `MIRRORBOX_FORCE=1` (дозволити непідтримувану ОС), `MIRRORBOX_REPO`, `MIRRORBOX_REF`.
+~~~text
+/opt/mirrorbox/
+├── app/
+├── requirements.txt
+├── scripts/
+│   └── mirrorbox.service
+├── uninstall.sh
+├── update.sh
+├── venv/
+└── VERSION
+
+/etc/mirrorbox/
+└── settings.json
+~~~
+
+README, інсталятор і settings.example.json залишаються у вихідному репозиторії, а не в runtime. Код і venv належать `mirrorbox:mirrorbox`. Служба працює без root-привілеїв.
+
+За замовчуванням:
+- URL: `http://127.0.0.1:8765/`
+- опублікований каталог: `/mnt/mirrorbox`
+- конфігурація: `/etc/mirrorbox/settings.json`
 
 ## Оновлення
 
-```bash
-sudo bash /opt/mirrorbox/update.sh            # оновити
-sudo bash /opt/mirrorbox/update.sh --check    # лише перевірити наявність нової версії
-sudo bash /opt/mirrorbox/update.sh --force    # перевстановити ту ж версію
-sudo bash /opt/mirrorbox/update.sh --local DIR  # взяти код з локального каталогу
-```
+~~~bash
+sudo bash /opt/mirrorbox/update.sh
+sudo bash /opt/mirrorbox/update.sh --check
+sudo bash /opt/mirrorbox/update.sh --force
+sudo bash /opt/mirrorbox/update.sh --local /path/to/MirrorBox
+~~~
 
-Порядок: завантаження архіву → перевірка цілісності (архів, обов'язкові файли, `VERSION`, компіляція Python) → **резервна копія** в `/var/backups/mirrorbox/` (код, unit, `pip freeze`) → підготовка нового коду поруч і швидка заміна → оновлення залежностей і unit → перезапуск → перевірка `/healthz`. Якщо нова версія не стартує, скрипт **автоматично відкочує** код, unit і залежності та повідомляє про невдачу (код виходу ≠ 0). Зберігаються три останні копії. Конфігурація, каталог даних і `git` не чіпаються; паралельні запуски блокуються через `flock`.
+- `--check` — перевірити версію без змін.
+- `--force` — повторно розгорнути навіть ту саму версію.
+- `--local DIR` — використати локальний каталог джерела замість GitHub.
+
+Update перевіряє архів, обов'язкові файли та синтаксис Python; створює резервну копію коду, unit і pip freeze у `/var/backups/mirrorbox/`; розгортає нову версію, оновлює залежності та unit, перезапускає службу й перевіряє health endpoint. Якщо нова версія не проходить перевірку, виконується автоматичний rollback. Зберігаються три останні резервні копії. Конфігурація й дані не замінюються. Паралельні оновлення блокуються.
 
 ## Видалення
 
-```bash
-sudo bash /opt/mirrorbox/uninstall.sh                  # зберігає конфігурацію
-sudo bash /opt/mirrorbox/uninstall.sh --purge-config   # + видаляє /etc/mirrorbox і резервні копії
-sudo bash /opt/mirrorbox/uninstall.sh --remove-user    # + видаляє користувача mirrorbox
-```
+~~~bash
+sudo bash /opt/mirrorbox/uninstall.sh
+sudo bash /opt/mirrorbox/uninstall.sh --yes
+~~~
 
-Перед видаленням потрібне явне підтвердження (`yes`; `--yes` для автоматизації). Каталог даних (`/mnt/mirrorbox` чи інший) **скрипт ніколи не видаляє**.
+Без `--yes` потрібне підтвердження введенням `yes`. Видаляються unit/служба, `/opt/mirrorbox`, конфігурація `/etc/mirrorbox`, backups `/var/backups/mirrorbox`, специфічні runtime/log-файли та системний користувач. Група видаляється лише якщо вона не використовується іншими користувачами.
+
+**Каталог користувацьких даних не видаляється** — ні `/mnt/mirrorbox`, ні альтернативний шлях із конфігурації. Водночас `settings.json` видаляється, тож перед uninstall збережіть його, якщо потрібен.
 
 ## Конфігурація
 
-Файл: `/etc/mirrorbox/settings.json` (шлях можна змінити змінною `MIRRORBOX_CONFIG`). Приклад — `settings.example.json`.
+Файл: `/etc/mirrorbox/settings.json`. Приклад: `settings.example.json` у репозиторії.
 
-| Ключ | За замовчуванням | Опис |
-|---|---|---|
-| `app.host` | `127.0.0.1` | Адреса прослуховування. `0.0.0.0` — лише якщо розумієте ризики (див. нижче) |
-| `app.port` | `8765` | Порт (1–65535) |
-| `app.log_level` | `info` | `critical`, `error`, `warning`, `info`, `debug`, `trace` |
-| `app.url_prefix` | `""` | Префікс, якщо опубліковано під підшляхом, напр. `/files` |
-| `filesystem.root_directory` | `/mnt/mirrorbox` | Абсолютний шлях кореня; вище за нього доступу немає |
-| `filesystem.show_hidden` | `false` | Показувати файли, що починаються з `.` |
-| `filesystem.follow_symlinks` | `false` | Дозволити symlink **всередині** кореня (вихід за корінь заборонений завжди) |
-| `ui.default_theme` | `dark` | `dark` / `light` |
-| `ui.default_language` | `auto` | `auto` / `uk` / `en` |
+~~~json
+{
+  "app": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "log_level": "info",
+    "url_prefix": ""
+  },
+  "filesystem": {
+    "root_directory": "/mnt/mirrorbox",
+    "show_hidden": false,
+    "follow_symlinks": false
+  },
+  "ui": {
+    "default_theme": "dark",
+    "default_language": "auto"
+  }
+}
+~~~
 
-Відсутні ключі отримують безпечні значення, невідомі — ігноруються. Якщо файлу за *стандартним* шляхом немає — працюють defaults; якщо файл, вказаний у `MIRRORBOX_CONFIG`, відсутній або некоректний — служба завершується з кодом 2 і зрозумілим повідомленням, а systemd **не** входить у цикл перезапусків. Після зміни конфігурації: `sudo systemctl restart mirrorbox`.
+| Параметр | Допустимі значення | Default | Опис |
+|---|---|---|---|
+| `app.host` | IP/hostname | `127.0.0.1` | Bind-адреса. `0.0.0.0` слухає всі IPv4 інтерфейси. |
+| `app.port` | 1–65535 | `8765` | HTTP-порт. |
+| `app.log_level` | critical/error/warning/info/debug/trace | `info` | Рівень журналювання. |
+| `app.url_prefix` | порожній або `/files` | `""` | URL-префікс для reverse proxy; proxy має знімати його перед проксуванням. |
+| `filesystem.root_directory` | абсолютний шлях | `/mnt/mirrorbox` | Корінь доступної області. Вище нього URL-навігація не виходить. |
+| `filesystem.show_hidden` | true/false | `false` | Показувати dot-файли/каталоги. |
+| `filesystem.follow_symlinks` | true/false | `false` | Дозволити symlink, лише якщо target залишається всередині кореня. |
+| `ui.default_theme` | dark/light | `dark` | Початкова тема. |
+| `ui.default_language` | auto/uk/en | `auto` | Початкова мова. |
 
-### Зміна кореневого каталогу
+Відсутні параметри отримують defaults, невідомі поля ігноруються. Некоректний JSON або значення спричиняють exit code 2; systemd не робить нескінченний restart-loop для цього коду.
 
-```bash
-sudo nano /etc/mirrorbox/settings.json        # "root_directory": "/srv/share"
-sudo mkdir -p /srv/share
-sudo chgrp -R mirrorbox /srv/share && sudo chmod -R g+rX /srv/share   # або додайте mirrorbox до потрібної групи
+Після редагування:
+
+~~~bash
+sudo nano /etc/mirrorbox/settings.json
 sudo systemctl restart mirrorbox
-```
+~~~
 
-Служба працює від користувача `mirrorbox` і бачить лише те, що йому дозволено правами ОС (для диска, змонтованого з чужими правами: `sudo usermod -aG <група> mirrorbox`).
+### Права на каталог
 
-## Reverse proxy
+Щоб публікувати, наприклад, `/srv/share`, змініть `filesystem.root_directory`, створіть каталог і надайте користувачу служби права читання та проходу:
 
-У MirrorBox **немає автентифікації й TLS** — не відкривайте його в інтернет напряму. Залиште `127.0.0.1` і додайте проксі з паролем/SSO та HTTPS.
+~~~bash
+sudo mkdir -p /srv/share
+sudo chgrp -R mirrorbox /srv/share
+sudo chmod -R g+rX /srv/share
+sudo systemctl restart mirrorbox
+~~~
 
-Nginx (піддомен, Basic Auth):
+Підбирайте групи/ACL відповідно до власної політики; не застосовуйте рекурсивні chmod/chgrp до важливого дерева без перевірки. MirrorBox не обходить системні permissions.
 
-```nginx
+## Прямі URL та навігація
+
+- `/` — корінь опублікованого каталогу.
+- `/readme.txt` — файл у корені.
+- `/docs/manual.pdf` — файл у підкаталозі.
+- `/docs/` — перегляд каталогу.
+- `/docs/?sort=date&order=desc` — сортування за датою у зворотному порядку.
+
+Старий endpoint `/download?path=relative/path` збережено для сумісності, але UI генерує прямі clean URLs.
+
+## Reverse proxy / безпека
+
+MirrorBox **не має вбудованої автентифікації або TLS**. Не відкривайте його напряму в інтернет. Рекомендовано localhost + reverse proxy з HTTPS та Basic Auth/SSO.
+
+Приклад Nginx для піддомену:
+
+~~~nginx
 server {
     listen 443 ssl;
     server_name files.example.com;
-    # ssl_certificate ...; ssl_certificate_key ...;
 
-    auth_basic           "MirrorBox";
-    auth_basic_user_file /etc/nginx/mirrorbox.htpasswd;   # htpasswd -c ...
+    # Налаштуйте ssl_certificate та ssl_certificate_key.
+    auth_basic "MirrorBox";
+    auth_basic_user_file /etc/nginx/mirrorbox.htpasswd;
 
     location / {
         proxy_pass http://127.0.0.1:8765;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_buffering off;
         proxy_request_buffering off;
-        proxy_buffering off;          # потокова віддача великих файлів
         proxy_read_timeout 3600s;
     }
 }
-```
+~~~
 
-Під підшляхом (`https://example.com/files/`): у конфігурації `"url_prefix": "/files"`, а nginx має прибирати префікс:
+Для `https://example.com/files/` встановіть `app.url_prefix` у `/files` і налаштуйте proxy на видалення префікса перед передачею запиту:
 
-```nginx
+~~~nginx
 location /files/ {
     proxy_pass http://127.0.0.1:8765/;
     proxy_set_header Host $host;
     proxy_buffering off;
 }
-```
+~~~
 
-## Systemd і діагностика
+## Systemd та діагностика
 
-```bash
+~~~bash
 systemctl status mirrorbox
-journalctl -u mirrorbox -f                  # логи (stdout/stderr → journald)
-curl -s http://127.0.0.1:8765/healthz       # {"status":"ok","version":"..."}
+journalctl -u mirrorbox -f
+journalctl -u mirrorbox -n 100 --no-pager
+curl -s http://127.0.0.1:8765/healthz
 sudo systemctl restart mirrorbox
-sudo -u mirrorbox MIRRORBOX_CONFIG=/etc/mirrorbox/settings.json /opt/mirrorbox/venv/bin/python -m app.run   # запуск вручну
-```
+~~~
 
-| Симптом | Причина / рішення |
-|---|---|
-| Служба одразу завершується, код 2 | Помилка конфігурації — див. `journalctl -u mirrorbox -n 20` |
-| `Address already in use` | Порт зайнятий — змініть `app.port` |
-| 500 «root directory is unavailable» | Каталог `filesystem.root_directory` не існує або це не каталог |
-| 403 на файлі, що існує | Немає прав у користувача `mirrorbox`, або файл — symlink при `follow_symlinks=false` |
-| Порт < 1024 не відкривається | Служба працює без привілеїв; використовуйте проксі |
+`/healthz` повертає JSON зі статусом і версією.
 
-Unit-файл (`scripts/mirrorbox.service`): `ExecStart=/opt/mirrorbox/venv/bin/python -m app.run`, `Restart=on-failure`, `RestartPreventExitStatus=2`, обмеження перезапусків, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome=read-only`, `PrivateTmp`, `PrivateDevices`, порожній `CapabilityBoundingSet`, `RestrictAddressFamilies` та ін.
+Типові проблеми:
+- **Exit code 2** — конфігурація невалідна; перевірте JSON та поля.
+- **Address already in use** — порт зайнятий; змініть `app.port`.
+- **Root directory unavailable** — configured root не існує або не є каталогом.
+- **403** — сервісний користувач не має прав або symlink заборонений.
+- Файл є в shell, але відсутній у UI — перевірте права `x` на кожному parent-каталозі та read на файл.
 
 ## Безпека та обмеження
 
-Реалізовано: відхилення `..` та абсолютних шляхів; NUL/надто довгих шляхів; покомпонентна перевірка через `lstat`; заборона symlink за замовчуванням, а при `follow_symlinks=true` — перевірка `realpath` на вихід за корінь; повторна перевірка `(st_dev, st_ino)` відкритого файлу; `O_NOFOLLOW`; пропуск сокетів/FIFO/пристроїв; примусове `Content-Disposition: attachment` і `application/octet-stream` (HTML-файли не виконуються в браузері); autoescape у шаблонах; CSP без inline-скриптів, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`; відсутність stack trace у відповідях; вимкнені `/docs` та `/openapi.json`; лише методи `GET`/`HEAD`.
+- Валідація шляхів проти traversal, абсолютних шляхів, NUL і надмірної довжини.
+- Symlink заборонено за замовчуванням; при дозволі перевіряється, що resolved target не виходить за configured root.
+- FIFO, сокети та пристрої не віддаються.
+- Файли передаються як attachment із `application/octet-stream` та `nosniff`.
+- CSP та security headers; stack traces не показуються; OpenAPI/docs endpoints вимкнені.
+- HTTP methods: GET і HEAD.
+- Range: один byte range; некоректні або множинні діапазони повертають 416; If-Range не реалізований.
+- Дати форматуються локально JavaScript; без JS дата відображається в UTC.
+- Великі каталоги читаються/сортуються повністю в RAM; пагінації немає.
+- Systemd hardening знижує привілеї, але не створює окремий mount namespace лише для configured root. Обмеження забезпечують Unix permissions і перевірки застосунку.
 
-Відомі обмеження:
+## Архітектура
 
-- **Немає автентифікації та TLS** (див. «Reverse proxy»).
-- Systemd-unit не обмежує процес лише до `root_directory` на рівні ядра (корінь налаштовується, тож шлях заздалегідь невідомий). Ізоляцію забезпечують права користувача `mirrorbox` і перевірки в самому застосунку. За потреби додайте drop-in з `TemporaryFileSystem=`/`BindReadOnlyPaths=`.
-- Range: підтримується один діапазон; некоректні й множинні діапазони дають 416 (а не ігноруються); `If-Range` не підтримується.
-- Дата й час у браузері показуються в локальному часовому поясі (без JS — UTC).
-- Великі каталоги (десятки тисяч записів) читаються й сортуються повністю в пам'яті; пагінації немає.
-- Між перевіркою шляху та відкриттям можлива гонка; вона закрита перевіркою inode, але змін самої ФС під час перегляду MirrorBox не контролює.
+~~~text
+app/
+├── main.py                 FastAPI factory, middleware, static
+├── run.py                  uvicorn entrypoint
+├── config.py               JSON + Pydantic validation
+├── logging_setup.py         stderr/journald
+├── models/                  dataclass models
+├── routes/
+│   ├── browser.py           listings, direct files, legacy download, healthz
+│   └── errors.py            HTTP error handlers
+├── services/
+│   ├── filesystem.py        filesystem access/security
+│   ├── ranges.py            HTTP Range parsing
+│   ├── filetypes.py         file classification
+│   ├── formatting.py        sizes/dates
+│   └── templating.py        URL and listing context
+├── templates/                HTML (autoescape)
+└── static/                   CSS, JS, favicon
+~~~
 
-## Розробка і тести
+## Розробка та тести
 
-```bash
-python3 -m venv venv && . venv/bin/activate
+~~~bash
+python3 -m venv .venv
+. .venv/bin/activate
 pip install -r requirements-dev.txt
-pytest -v                    # або: python -m unittest discover -s tests -t .
-python -m app.run            # потрібен MIRRORBOX_CONFIG або /etc/mirrorbox/settings.json
-```
+python -m unittest discover -s tests -v
+python -m app.run
+~~~
 
-Набір тестів: безпека шляхів і symlink, Unicode/пробіли, сортування, порожні каталоги, права доступу, Range, XSS, конфігурація, HTTP-API (TestClient), реальний запуск `python -m app.run`, синтаксис Bash, коректність systemd entrypoint. Тести, яким потрібні fastapi/pydantic/uvicorn, пропускаються (skip), якщо пакети не встановлені.
+CI перевіряє Bash syntax, Python compilation і unittest suite. Для локального запуску створіть каталог даних і конфігурацію або задайте `MIRRORBOX_CONFIG`.
 
 ## Ліцензія
 
