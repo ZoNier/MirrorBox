@@ -178,6 +178,12 @@ if ! runuser -u "$APP_NAME" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1
   find "$INSTALL_DIR/venv" -type d -exec chmod 0550 {} +
   find "$INSTALL_DIR/venv" -type f -exec chmod 0440 {} +
   find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
+  find "$INSTALL_DIR/app" -type d -exec chmod 0550 {} +
+  find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
+  find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
+  find "$INSTALL_DIR/scripts" -type f -exec chmod 0440 {} +
+  [ ! -f "$INSTALL_DIR/update.sh" ] || chmod 0550 "$INSTALL_DIR/update.sh"
+  [ ! -f "$INSTALL_DIR/uninstall.sh" ] || chmod 0550 "$INSTALL_DIR/uninstall.sh"
   runuser -u "$APP_NAME" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1 \
     || die "не вдалося відновити virtualenv для $APP_NAME"
 fi
