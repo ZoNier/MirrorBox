@@ -120,6 +120,16 @@ deploy_files() {
   install -m 0550 "$SRC_DIR/update.sh" "$INSTALL_DIR/update.sh"
   install -m 0550 "$SRC_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
   install -m 0644 "$SRC_DIR/scripts/mirrorbox.service" "$INSTALL_DIR/scripts/mirrorbox.service"
+  # Ensure an existing root-owned /opt tree is traversable by the service user
+  # before checking/rebuilding its virtualenv.
+  chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR"
+  find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
+  find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+  find "$INSTALL_DIR/app" -type d -exec chmod 0550 {} +
+  find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
+  find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
+  find "$INSTALL_DIR/scripts" -type f -exec chmod 0440 {} +
+  chmod 0550 "$INSTALL_DIR/update.sh" "$INSTALL_DIR/uninstall.sh"
 }
 
 set_runtime_permissions() {
@@ -135,6 +145,8 @@ set_runtime_permissions() {
   find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
   chmod 0550 "$INSTALL_DIR/update.sh" "$INSTALL_DIR/uninstall.sh"
   [ -x "$INSTALL_DIR/venv/bin/python" ] || die "Python у virtualenv не має права виконання"
+  runuser -u "$SERVICE_USER" -- "$INSTALL_DIR/venv/bin/python" -V >/dev/null 2>&1 \
+    || die "mirrorbox не може виконати Python у virtualenv (перевірка runuser завершилась помилкою)"
 }
 }
 
