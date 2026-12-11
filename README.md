@@ -56,11 +56,11 @@ sudo bash install.sh
 
 Або без клонування: завантажте `install.sh` і запустіть — він сам завантажить архів з GitHub (`MIRRORBOX_REF=main` за замовчуванням).
 
-Інсталятор: перевіряє root та ОС, ставить `python3-venv` тощо, створює системного користувача `mirrorbox`, розгортає код у `/opt/mirrorbox`, створює virtualenv, ставить залежності, створює `/etc/mirrorbox/settings.json` (**існуючий не перезаписує**), створює root-каталог даних (якщо його немає), встановлює й запускає службу та перевіряє `/healthz`. При помилці виводить статус служби й журнал. Повторний запуск безпечний.
+Інсталятор: перевіряє root та ОС, ставить `python3-venv` тощо, створює системного користувача `mirrorbox`, розгортає лише runtime-файли у `/opt/mirrorbox` (app, scripts/mirrorbox.service, requirements.txt, VERSION, update.sh, uninstall.sh; README.md/install.sh/settings.example.json не копіюються), створює virtualenv і встановлює залежності, створює `/etc/mirrorbox/settings.json` (**існуючий не перезаписує**), створює root-каталог даних за потреби, встановлює й запускає службу та перевіряє `/healthz`. Runtime-файли та virtualenv належать `mirrorbox:mirrorbox`; конфігурація також належить цьому користувачу. Повторний запуск безпечний.
 
 За замовчуванням служба слухає `http://127.0.0.1:8765/`, дані беруться з `/mnt/mirrorbox`.
 
-Змінні середовища інсталятора: `MIRRORBOX_FORCE=1` (дозволити непідтримувану ОС), `MIRRORBOX_REPO`, `MIRRORBOX_REF`.
+Змінні середовища інсталятора: `MIRRORBOX_FORCE=1` (дозволити непідтримувану ОС), `MIRRORBOX_REPO`, `MIRRORBOX_REF`. Шляхи інсталяції, конфігурації, unit і backup фіксовані; небезпечні override відхиляються.
 
 ## Оновлення
 
@@ -76,12 +76,10 @@ sudo bash /opt/mirrorbox/update.sh --local DIR  # взяти код з лока�
 ## Видалення
 
 ```bash
-sudo bash /opt/mirrorbox/uninstall.sh                  # зберігає конфігурацію
-sudo bash /opt/mirrorbox/uninstall.sh --purge-config   # + видаляє /etc/mirrorbox і резервні копії
-sudo bash /opt/mirrorbox/uninstall.sh --remove-user    # + видаляє користувача mirrorbox
+sudo bash /opt/mirrorbox/uninstall.sh                  # повне видалення ПЗ, конфігурації, backup і акаунта
 ```
 
-Перед видаленням потрібне явне підтвердження (`yes`; `--yes` для автоматизації). Каталог даних (`/mnt/mirrorbox` чи інший) **скрипт ніколи не видаляє**.
+Деінсталятор видаляє службу/unit, `/opt/mirrorbox`, `/etc/mirrorbox`, резервні копії, app-specific логи/стан/кеш і системного користувача та його групу. Каталог даних (`filesystem.root_directory`, за замовчуванням `/mnt/mirrorbox`) **ніколи не видаляється**. Записи journald не можна вибірково прибрати без очищення глобального журналу; вони підпорядковуються системній політиці retention.
 
 ## Конфігурація
 
