@@ -34,6 +34,9 @@ trap 'on_error $LINENO' ERR
 trap cleanup EXIT
 
 [ "$(id -u)" -eq 0 ] || die "потрібні права root. Запустіть: sudo bash install.sh"
+[ "$INSTALL_DIR" = "/opt/mirrorbox" ] || die "підтримується лише INSTALL_DIR=/opt/mirrorbox"
+[ "$CONFIG_DIR" = "/etc/mirrorbox" ] || die "підтримується лише CONFIG_DIR=/etc/mirrorbox"
+[ "$UNIT_FILE" = "/etc/systemd/system/mirrorbox.service" ] || die "підтримується лише стандартний systemd unit"
 
 # --- Перевірка ОС -----------------------------------------------------------
 check_os() {
