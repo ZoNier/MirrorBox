@@ -13,6 +13,10 @@ for arg in "$@"; do
  case "$arg" in --yes) ASSUME_YES=1 ;; -h|--help) echo "Usage: sudo bash uninstall.sh [--yes]"; exit 0 ;; *) echo "Unknown option: $arg" >&2; exit 1 ;; esac
 done
 [ "$(id -u)" -eq 0 ] || { echo "Run as root" >&2; exit 1; }
+[ "$INSTALL_DIR" = "/opt/mirrorbox" ] || { echo "Unsupported INSTALL_DIR" >&2; exit 1; }
+[ "$CONFIG_DIR" = "/etc/mirrorbox" ] || { echo "Unsupported CONFIG_DIR" >&2; exit 1; }
+[ "$UNIT_FILE" = "/etc/systemd/system/mirrorbox.service" ] || { echo "Unsupported UNIT_FILE" >&2; exit 1; }
+[ "$BACKUP_ROOT" = "/var/backups/mirrorbox" ] || { echo "Unsupported BACKUP_ROOT" >&2; exit 1; }
 # Strict path guard: prevent accidental broad rm -rf from environment overrides.
 for p in "$INSTALL_DIR" "$CONFIG_DIR" "$UNIT_FILE" "$BACKUP_ROOT"; do
  case "$p" in ""|"/"|"/opt"|"/etc"|"/usr"|"/var"|"/home"|"/root"|"/mnt"|"/opt/mirrorbox/.."|"/etc/mirrorbox/..") echo "Unsafe removal path: $p" >&2; exit 1 ;; esac
