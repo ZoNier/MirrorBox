@@ -1,0 +1,17 @@
+{
+  "app": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "log_level": "info",
+    "url_prefix": ""
+  },
+  "filesystem": {
+    "root_directory": "/mnt/mirrorbox",
+    "show_hidden": false,
+    "follow_symlinks": false
+  },
+  "ui": {
+    "default_theme": "dark",
+    "default_language": "auto"
+  }
+}

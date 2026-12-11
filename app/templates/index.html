@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="{{ lang }}" data-theme="{{ theme }}" data-lang="{{ default_language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>MirrorBox — {{ current_name }}</title>
+  <link rel="icon" href="{{ prefix }}/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ prefix }}/static/css/style.css">
+  <script src="{{ prefix }}/static/js/theme.js"></script>
+  <script src="{{ prefix }}/static/js/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ root_href }}" data-i18n-title="nav.root" title="Root">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6h7l2 2h9v10H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span>MirrorBox</span>
+  </a>
+  <nav class="crumbs" aria-label="Breadcrumbs">
+    <a href="{{ root_href }}" data-i18n="nav.root">Root</a>
+    {% for c in breadcrumbs %}
+    <span class="sep">/</span>
+    {% if loop.last %}
+    <span class="current" aria-current="page">{{ c.name }}</span>
+    {% else %}
+    <a href="{{ c.href }}">{{ c.name }}</a>
+    {% endif %}
+    {% endfor %}
+  </nav>
+  <button type="button" id="theme-toggle" class="icon-btn" data-i18n-title="theme.toggle" title="Toggle theme" aria-label="Toggle theme">◐</button>
+</header>
+<main>
+  <table class="files">
+    <thead>
+      <tr>
+        <th class="col-name"><a href="{{ sort_links.name.href }}" data-state="{{ sort_links.name.state }}" data-i18n="col.name">Name</a></th>
+        <th class="col-type" data-i18n="col.type">Type</th>
+        <th class="col-size"><a href="{{ sort_links.size.href }}" data-state="{{ sort_links.size.state }}" data-i18n="col.size">Size</a></th>
+        <th class="col-date"><a href="{{ sort_links.date.href }}" data-state="{{ sort_links.date.state }}" data-i18n="col.date">Modified</a></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if parent_href %}
+      <tr class="up"><td colspan="4"><a class="dir" href="{{ parent_href }}">..<span class="hint" data-i18n="nav.up">Up</span></a></td></tr>
+      {% endif %}
+      {% for e in entries %}
+      <tr>
+        <td class="col-name"><a class="{{ 'dir' if e.is_dir else 'file' }}" href="{{ e.href }}"><span class="label">{{ e.name }}</span></a></td>
+        <td class="col-type"><span data-i18n="type.{{ e.type_key }}">{{ e.type_label }}</span></td>
+        <td class="col-size">{{ e.size_text }}</td>
+        <td class="col-date"><time datetime="{{ e.mtime_iso }}">{{ e.mtime_text }}</time></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if not entries %}
+  <p class="empty" data-i18n="empty">This directory is empty.</p>
+  {% endif %}
+</main>
+<footer>MirrorBox {{ version }} · {{ entries|length }} <span data-i18n="items">items</span></footer>
+</body>
+</html>

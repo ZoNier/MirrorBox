@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="{{ lang }}" data-theme="{{ theme }}" data-lang="{{ default_language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>MirrorBox — {{ status }}</title>
+  <link rel="icon" href="{{ prefix }}/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ prefix }}/static/css/style.css">
+  <script src="{{ prefix }}/static/js/theme.js"></script>
+  <script src="{{ prefix }}/static/js/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ root_href }}"><span>MirrorBox</span></a>
+  <nav class="crumbs"></nav>
+  <button type="button" id="theme-toggle" class="icon-btn" data-i18n-title="theme.toggle" title="Toggle theme" aria-label="Toggle theme">◐</button>
+</header>
+<main class="error-page">
+  <h1>{{ status }}</h1>
+  <p data-i18n="error.{{ message_key }}">{{ message }}</p>
+  <p><a href="{{ root_href }}" data-i18n="error.home">Back to the root directory</a></p>
+</main>
+</body>
+</html>

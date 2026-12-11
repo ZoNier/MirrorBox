@@ -1,0 +1,48 @@
+[Unit]
+Description=MirrorBox read-only web file manager
+Documentation=https://github.com/ZoNier/MirrorBox
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=mirrorbox
+Group=mirrorbox
+WorkingDirectory=/opt/mirrorbox
+Environment=MIRRORBOX_CONFIG=/etc/mirrorbox/settings.json
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/mirrorbox/venv/bin/python -m app.run
+Restart=on-failure
+RestartSec=3
+# Код 2 = помилка конфігурації: перезапуск нічого не виправить.
+RestartPreventExitStatus=2
+SyslogIdentifier=mirrorbox
+StandardOutput=journal
+StandardError=journal
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
