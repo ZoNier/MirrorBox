@@ -14,12 +14,10 @@ UNIT_FILE="${MIRRORBOX_UNIT_PATH:-/etc/systemd/system/mirrorbox.service}"
 BACKUP_ROOT="${MIRRORBOX_BACKUP_DIR:-/var/backups/mirrorbox}"
 SERVICE_USER="mirrorbox"
 
-ASSUME_YES=0; PURGE_CONFIG=0; REMOVE_USER=0
+ASSUME_YES=0
 for arg in "$@"; do
   case "$arg" in
     --yes) ASSUME_YES=1 ;;
-    --purge-config) PURGE_CONFIG=1 ;;
-    --remove-user) REMOVE_USER=1 ;;
     -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
     *) echo "Невідомий параметр: $arg" >&2; exit 1 ;;
   esac
@@ -46,10 +44,11 @@ fi
 echo "Буде видалено:"
 echo "  - службу $APP_NAME та unit $UNIT_FILE"
 echo "  - програмні файли та virtualenv: $INSTALL_DIR"
-[ "$PURGE_CONFIG" -eq 1 ] && echo "  - конфігурацію $CONFIG_DIR та резервні копії $BACKUP_ROOT"
-[ "$REMOVE_USER" -eq 1 ] && echo "  - користувача $SERVICE_USER"
+echo "  - конфігурацію: $CONFIG_DIR"
+echo "  - резервні копії: $BACKUP_ROOT"
+echo "  - журнали та службові runtime-файли MirrorBox"
+echo "  - системного користувача та групу: $SERVICE_USER"
 echo "Буде збережено:"
-[ "$PURGE_CONFIG" -eq 0 ] && echo "  - конфігурацію $CONFIG_DIR"
 echo "  - ваші файли в $root_dir (скрипт їх ніколи не видаляє)"
 echo
 
@@ -73,20 +72,26 @@ if [ -d "$INSTALL_DIR" ]; then
   rm -rf -- "$INSTALL_DIR"
 fi
 
-if [ "$PURGE_CONFIG" -eq 1 ]; then
-  if [ "$ASSUME_YES" -ne 1 ]; then
-    read -r -p "Остаточно видалити конфігурацію $CONFIG_DIR? Введіть 'yes': " answer
-    [ "$answer" = "yes" ] || { echo "Конфігурацію збережено."; PURGE_CONFIG=0; }
-  fi
-  if [ "$PURGE_CONFIG" -eq 1 ]; then
-    info "Видалення конфігурації та резервних копій"
-    rm -rf -- "$CONFIG_DIR" "$BACKUP_ROOT"
-  fi
-fi
+info "Видалення конфігурації та резервних копій"
+rm -rf -- "$CONFIG_DIR" "$BACKUP_ROOT"
 
-if [ "$REMOVE_USER" -eq 1 ] && id -u "$SERVICE_USER" >/dev/null 2>&1; then
-  info "Видалення користувача $SERVICE_USER"
-  userdel "$SERVICE_USER" 2>/dev/null || echo "Не вдалося видалити користувача $SERVICE_USER" >&2
+# Journald is shared system infrastructure; remove only MirrorBox-specific
+# classic log/runtime files, never purge the global journal.
+rm -f /var/log/mirrorbox /var/log/mirrorbox.log
+rm -rf /var/log/mirrorbox
+rm -f /run/mirrorbox* /var/cache/mirrorbox
+rm -rf /var/cache/mirrorbox
+
+if id -u "$SERVICE_USER" >/dev/null 2>&1; then
+  if [ "$(id -u "$SERVICE_USER")" -ge 1000 ] || [ "$(id -u "$SERVICE_USER")" -eq 0 ]; then
+    die "$SERVICE_USER не схожий на системного користувача; відмовляюся видаляти обліковий запис"
+  fi
+  info "Видалення системного користувача $SERVICE_USER"
+  userdel "$SERVICE_USER" 2>/dev/null || die "не вдалося видалити користувача $SERVICE_USER"
+fi
+if getent group "$SERVICE_USER" >/dev/null 2>&1; then
+  info "Видалення системної групи $SERVICE_USER"
+  groupdel "$SERVICE_USER" 2>/dev/null || die "не вдалося видалити групу $SERVICE_USER"
 fi
 
 info "MirrorBox видалено. Ваші дані в $root_dir не зачеплено."
