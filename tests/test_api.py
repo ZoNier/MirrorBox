@@ -234,7 +234,7 @@ class UrlPrefixTests(unittest.TestCase):
             settings = Settings.model_validate({"filesystem": {"root_directory": tmp}, "app": {"url_prefix": "/files"}})
             html = TestClient(create_app(settings)).get("/").text
             self.assertIn('href="/files/static/css/style.css"', html)
-            self.assertIn("/files/download?path=a.txt", html)
+            self.assertIn("/files/a.txt", html)
 
 
 if __name__ == "__main__":
