@@ -25,8 +25,10 @@ class TemplateTests(unittest.TestCase):
         _, ctx = self.render(Listing("Тека з пробілом/a&b=c#d?", [Entry("ємність.txt", False, 5, 1.0)]))
         href = ctx["entries"][0]["href"]
         parts = urlsplit(href)
-        self.assertEqual(parts.path, "/download")
-        self.assertEqual(parse_qs(parts.query)["path"], [rel])
+        from urllib.parse import unquote
+        self.assertEqual(unquote(parts.path), "/" + rel)
+        self.assertEqual(parts.query, "")
+        self.assertEqual(parts.fragment, "")
         for crumb in ctx["breadcrumbs"]:
             self.assertNotIn(" ", crumb["href"])
             self.assertNotIn("#", crumb["href"])
