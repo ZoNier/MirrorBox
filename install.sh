@@ -16,7 +16,9 @@ die(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 cleanup(){ [ -z "$TMP" ] || rm -rf -- "$TMP"; }
 trap cleanup EXIT
 [ "$(id -u)" -eq 0 ] || die "Run as root: sudo bash install.sh"
-case "$INSTALL_DIR:$CONFIG_DIR:$UNIT_FILE" in *"/../"*|"/opt:"*|"/etc:"*) die "Unsafe custom installation path" ;; esac
+[ "$INSTALL_DIR" = "/opt/mirrorbox" ] || die "Unsupported INSTALL_DIR; expected /opt/mirrorbox"
+[ "$CONFIG_DIR" = "/etc/mirrorbox" ] || die "Unsupported CONFIG_DIR; expected /etc/mirrorbox"
+[ "$UNIT_FILE" = "/etc/systemd/system/mirrorbox.service" ] || die "Unsupported UNIT_FILE; expected /etc/systemd/system/mirrorbox.service"
 [ -r /etc/os-release ] || die "Cannot identify operating system"
 . /etc/os-release
 if ! { [ -f /etc/armbian-release ] || [ "${ID:-}" = armbian ] || { [ "${ID:-}" = debian ] && [[ "${VERSION_ID:-}" =~ ^(12|13)$ ]]; }; }; then
