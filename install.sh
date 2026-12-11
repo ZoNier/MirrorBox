@@ -114,27 +114,25 @@ deploy_files() {
   for f in requirements.txt VERSION; do
     [ -f "$SRC_DIR/$f" ] && install -m 0644 "$SRC_DIR/$f" "$INSTALL_DIR/$f"
   done
+  install -m 0550 "$SRC_DIR/update.sh" "$INSTALL_DIR/update.sh"
+  install -m 0550 "$SRC_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
   install -m 0644 "$SRC_DIR/scripts/mirrorbox.service" "$INSTALL_DIR/scripts/mirrorbox.service"
+}
+
+set_runtime_permissions() {
+  # Normalize only the runtime tree, after the virtualenv has been created.
+  # Symlinks are never chmod'ed: their targets may be system Python binaries.
   chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR"
   find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
   find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
-  # Keep the runtime updater and remover executable.
-  [ ! -f "$INSTALL_DIR/update.sh" ] || chmod 0750 "$INSTALL_DIR/update.sh"
-  [ ! -f "$INSTALL_DIR/uninstall.sh" ] || chmod 0750 "$INSTALL_DIR/uninstall.sh"
-  # The application tree is read-only for the service account; ownership stays
-  # with mirrorbox so the service can read it without root privileges.
   find "$INSTALL_DIR/app" -type d -exec chmod 0550 {} +
   find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
   find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
   find "$INSTALL_DIR/scripts" -type f -exec chmod 0440 {} +
-  # The virtualenv needs its executable entrypoints.
   find "$INSTALL_DIR/venv/bin" -maxdepth 1 -type f -exec chmod 0550 {} +
-  PYTHON_BIN="$(readlink -f "$INSTALL_DIR/venv/bin/python")"
-  case "$PYTHON_BIN" in
-    "$INSTALL_DIR"/venv/*) [ -x "$PYTHON_BIN" ] || chmod 0550 "$PYTHON_BIN" ;;
-    *) [ -x "$PYTHON_BIN" ] || die "Системний Python недоступний для виконання: $PYTHON_BIN" ;;
-  esac
+  chmod 0550 "$INSTALL_DIR/update.sh" "$INSTALL_DIR/uninstall.sh"
   [ -x "$INSTALL_DIR/venv/bin/python" ] || die "Python у virtualenv не має права виконання"
+}
 }
 
 setup_venv() {
@@ -217,6 +215,7 @@ main() {
   create_user
   deploy_files
   setup_venv
+  set_runtime_permissions
   setup_config
   setup_root_dir
   install_unit
