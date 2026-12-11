@@ -1,53 +1,92 @@
 #!/usr/bin/env bash
-# Completely remove MirrorBox software, config, service account and app-managed state.
-# User content configured as filesystem.root_directory is deliberately preserved.
+# MirrorBox — безпечне видалення.
+# Використання:  sudo bash uninstall.sh [--yes] [--purge-config] [--remove-user]
+#   --yes           не питати підтвердження (для автоматизації)
+#   --purge-config  видалити також /etc/mirrorbox і резервні копії оновлень
+#   --remove-user   видалити системного користувача mirrorbox
+# Кореневий каталог з файлами (за замовчуванням /mnt/mirrorbox) НІКОЛИ не видаляється.
 set -Eeuo pipefail
-APP=mirrorbox
+
+APP_NAME="mirrorbox"
 INSTALL_DIR="${MIRRORBOX_INSTALL_DIR:-/opt/mirrorbox}"
 CONFIG_DIR="${MIRRORBOX_CONFIG_DIR:-/etc/mirrorbox}"
 UNIT_FILE="${MIRRORBOX_UNIT_PATH:-/etc/systemd/system/mirrorbox.service}"
 BACKUP_ROOT="${MIRRORBOX_BACKUP_DIR:-/var/backups/mirrorbox}"
-SERVICE_USER=mirrorbox
-ASSUME_YES=0
+SERVICE_USER="mirrorbox"
+
+ASSUME_YES=0; PURGE_CONFIG=0; REMOVE_USER=0
 for arg in "$@"; do
- case "$arg" in --yes) ASSUME_YES=1 ;; -h|--help) echo "Usage: sudo bash uninstall.sh [--yes]"; exit 0 ;; *) echo "Unknown option: $arg" >&2; exit 1 ;; esac
+  case "$arg" in
+    --yes) ASSUME_YES=1 ;;
+    --purge-config) PURGE_CONFIG=1 ;;
+    --remove-user) REMOVE_USER=1 ;;
+    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+    *) echo "Невідомий параметр: $arg" >&2; exit 1 ;;
+  esac
 done
-[ "$(id -u)" -eq 0 ] || { echo "Run as root" >&2; exit 1; }
-[ "$INSTALL_DIR" = "/opt/mirrorbox" ] || { echo "Unsupported INSTALL_DIR" >&2; exit 1; }
-[ "$CONFIG_DIR" = "/etc/mirrorbox" ] || { echo "Unsupported CONFIG_DIR" >&2; exit 1; }
-[ "$UNIT_FILE" = "/etc/systemd/system/mirrorbox.service" ] || { echo "Unsupported UNIT_FILE" >&2; exit 1; }
-[ "$BACKUP_ROOT" = "/var/backups/mirrorbox" ] || { echo "Unsupported BACKUP_ROOT" >&2; exit 1; }
-# Strict path guard: prevent accidental broad rm -rf from environment overrides.
-for p in "$INSTALL_DIR" "$CONFIG_DIR" "$UNIT_FILE" "$BACKUP_ROOT"; do
- case "$p" in ""|"/"|"/opt"|"/etc"|"/usr"|"/var"|"/home"|"/root"|"/mnt"|"/opt/mirrorbox/.."|"/etc/mirrorbox/..") echo "Unsafe removal path: $p" >&2; exit 1 ;; esac
+
+info() { echo "==> $*"; }
+die()  { echo "ПОМИЛКА: $*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "потрібні права root. Запустіть: sudo bash uninstall.sh"
+
+# Захист від небезпечних шляхів, якщо змінні середовища задані неправильно
+for p in "$INSTALL_DIR" "$CONFIG_DIR"; do
+  case "$p" in ""|"/"|"/etc"|"/opt"|"/usr"|"/var"|"/home"|"/mnt"|"/root") die "небезпечний шлях для видалення: '$p'" ;; esac
 done
-DATA_ROOT="/mnt/mirrorbox"
+
+root_dir="/mnt/mirrorbox"
 if [ -f "$CONFIG_DIR/settings.json" ]; then
- DATA_ROOT="$(python3 - "$CONFIG_DIR/settings.json" <<'PY' 2>/dev/null || echo /mnt/mirrorbox
-import json,sys
-print(json.load(open(sys.argv[1])).get("filesystem",{}).get("root_directory","/mnt/mirrorbox"))
+  root_dir="$(python3 - "$CONFIG_DIR/settings.json" <<'PY' 2>/dev/null || echo /mnt/mirrorbox
+import json, sys
+print(json.load(open(sys.argv[1])).get("filesystem", {}).get("root_directory", "/mnt/mirrorbox"))
 PY
 )"
 fi
-printf 'This will remove MirrorBox application, service, configuration, backups and dedicated account:\n'
-printf '  %s\n  %s\n  %s\n  %s\n' "$INSTALL_DIR" "$CONFIG_DIR" "$UNIT_FILE" "$BACKUP_ROOT"
-printf 'Preserved user data directory: %s\n' "$DATA_ROOT"
-[ "$ASSUME_YES" -eq 1 ] || { read -r -p "Type yes to continue: " answer; [ "$answer" = yes ] || { echo "Cancelled."; exit 0; }; }
-systemctl stop "$APP" 2>/dev/null || true
-systemctl disable "$APP" 2>/dev/null || true
-rm -f -- "$UNIT_FILE"
-systemctl daemon-reload 2>/dev/null || true
-systemctl reset-failed "$APP" 2>/dev/null || true
-rm -rf -- "$INSTALL_DIR" "$CONFIG_DIR" "$BACKUP_ROOT"
-# Remove app-specific filesystem locations if present; never vacuum the global journal.
-rm -rf -- /var/log/mirrorbox /var/lib/mirrorbox /var/cache/mirrorbox
-rm -f -- /run/mirrorbox-update.lock /run/lock/mirrorbox-update.lock
-if id "$SERVICE_USER" >/dev/null 2>&1; then
- userdel "$SERVICE_USER" 2>/dev/null || { echo "Could not remove service user (possibly still in use)." >&2; exit 1; }
+
+echo "Буде видалено:"
+echo "  - службу $APP_NAME та unit $UNIT_FILE"
+echo "  - програмні файли та virtualenv: $INSTALL_DIR"
+[ "$PURGE_CONFIG" -eq 1 ] && echo "  - конфігурацію $CONFIG_DIR та резервні копії $BACKUP_ROOT"
+[ "$REMOVE_USER" -eq 1 ] && echo "  - користувача $SERVICE_USER"
+echo "Буде збережено:"
+[ "$PURGE_CONFIG" -eq 0 ] && echo "  - конфігурацію $CONFIG_DIR"
+echo "  - ваші файли в $root_dir (скрипт їх ніколи не видаляє)"
+echo
+
+if [ "$ASSUME_YES" -ne 1 ]; then
+  read -r -p "Продовжити? Введіть 'yes': " answer
+  [ "$answer" = "yes" ] || { echo "Скасовано."; exit 0; }
 fi
-if getent group "$SERVICE_USER" >/dev/null 2>&1; then
- groupdel "$SERVICE_USER" 2>/dev/null || { echo "Could not remove dedicated group (still in use)." >&2; exit 1; }
+
+if command -v systemctl >/dev/null 2>&1; then
+  info "Зупинка та вимкнення служби"
+  systemctl stop "$APP_NAME" 2>/dev/null || true
+  systemctl disable "$APP_NAME" 2>/dev/null || true
 fi
-echo "MirrorBox software, configuration, backups and dedicated account removed."
-echo "User data preserved at: $DATA_ROOT"
-echo "Note: journald records are governed by system-wide retention and are not selectively deleted."
+if [ -f "$UNIT_FILE" ]; then
+  rm -f "$UNIT_FILE"
+  command -v systemctl >/dev/null 2>&1 && { systemctl daemon-reload; systemctl reset-failed "$APP_NAME" 2>/dev/null || true; }
+fi
+
+if [ -d "$INSTALL_DIR" ]; then
+  info "Видалення $INSTALL_DIR"
+  rm -rf -- "$INSTALL_DIR"
+fi
+
+if [ "$PURGE_CONFIG" -eq 1 ]; then
+  if [ "$ASSUME_YES" -ne 1 ]; then
+    read -r -p "Остаточно видалити конфігурацію $CONFIG_DIR? Введіть 'yes': " answer
+    [ "$answer" = "yes" ] || { echo "Конфігурацію збережено."; PURGE_CONFIG=0; }
+  fi
+  if [ "$PURGE_CONFIG" -eq 1 ]; then
+    info "Видалення конфігурації та резервних копій"
+    rm -rf -- "$CONFIG_DIR" "$BACKUP_ROOT"
+  fi
+fi
+
+if [ "$REMOVE_USER" -eq 1 ] && id -u "$SERVICE_USER" >/dev/null 2>&1; then
+  info "Видалення користувача $SERVICE_USER"
+  userdel "$SERVICE_USER" 2>/dev/null || echo "Не вдалося видалити користувача $SERVICE_USER" >&2
+fi
+
+info "MirrorBox видалено. Ваші дані в $root_dir не зачеплено."
