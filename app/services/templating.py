@@ -82,7 +82,7 @@ def build_index_context(
                 "size_text": "—" if e.is_dir else human_size(e.size),
                 "mtime_iso": iso,
                 "mtime_text": text,
-                "href": nav_href(target) if e.is_dir else make_url(prefix, "/download", path=target),
+                "href": nav_href(target) if e.is_dir else make_url(prefix, "/" + quote(target, safe="/")),
             }
         )
 
