@@ -61,8 +61,7 @@ def build_router() -> APIRouter:
         html = state.templates.get_template("index.html").render(**context)
         return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
-    @router.api_route("/download", methods=["GET", "HEAD"])
-    def download(request: Request, path: str = ""):
+    def stream_file(request: Request, path: str):
         opened = request.app.state.fs.open_file(path)
         try:
             try:
@@ -100,6 +99,32 @@ def build_router() -> APIRouter:
             headers=headers,
             media_type="application/octet-stream",
         )
+
+    @router.api_route("/download", methods=["GET", "HEAD"])
+    def download(request: Request, path: str = ""):
+        # Backward compatibility for existing links.
+        return stream_file(request, path)
+
+    @router.api_route("/{file_path:path}", methods=["GET", "HEAD"])
+    def direct_file(request: Request, file_path: str):
+        # Direct filesystem URL: /file.txt or /folder/file.txt.
+        # Directories keep the existing browser navigation behaviour.
+        resolved = request.app.state.fs.resolve(file_path)
+        import stat
+        if stat.S_ISDIR(resolved.st.st_mode):
+            state = request.app.state
+            listing = state.fs.list_dir(file_path)
+            context = build_index_context(
+                prefix=state.settings.app.url_prefix,
+                listing=listing,
+                sort="name",
+                order="asc",
+                theme=state.settings.ui.default_theme,
+                default_language=state.settings.ui.default_language,
+            )
+            html = state.templates.get_template("index.html").render(**context)
+            return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+        return stream_file(request, file_path)
 
     @router.get("/healthz")
     def healthz():
