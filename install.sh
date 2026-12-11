@@ -155,7 +155,7 @@ setup_config() {
     info "Створення конфігурації $CONFIG_FILE"
     install -m 0640 "$SRC_DIR/settings.example.json" "$CONFIG_FILE"
   fi
-  chown root:"$SERVICE_USER" "$CONFIG_DIR" "$CONFIG_FILE"
+  chown "$SERVICE_USER:$SERVICE_USER" "$CONFIG_DIR" "$CONFIG_FILE"
   chmod 0750 "$CONFIG_DIR"
   chmod 0640 "$CONFIG_FILE"
 }
