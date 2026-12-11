@@ -145,6 +145,8 @@ set_runtime_permissions() {
   chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR"
   find "$INSTALL_DIR" -type d -exec chmod 0750 {} +
   find "$INSTALL_DIR" -type f -exec chmod 0640 {} +
+  find "$INSTALL_DIR/venv" -type d -exec chmod 0550 {} +
+  find "$INSTALL_DIR/venv" -type f -exec chmod 0440 {} +
   find "$INSTALL_DIR/app" -type d -exec chmod 0550 {} +
   find "$INSTALL_DIR/app" -type f -exec chmod 0440 {} +
   find "$INSTALL_DIR/scripts" -type d -exec chmod 0550 {} +
