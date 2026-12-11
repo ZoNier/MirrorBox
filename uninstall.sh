@@ -24,6 +24,7 @@ for arg in "$@"; do
 done
 
 info() { echo "==> $*"; }
+warn() { echo "УВАГА: $*" >&2; }
 die()  { echo "ПОМИЛКА: $*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "потрібні права root. Запустіть: sudo bash uninstall.sh"
 
